@@ -1,25 +1,35 @@
 {
   "expo": {
-    "name": "my-app",
-    "slug": "my-app",
+    "name": "ContactPic",
+    "slug": "contactpic",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "myapp",
+    "scheme": "contactpic",
     "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.contactpic.app",
+      "infoPlist": {
+        "NSContactsUsageDescription": "ContactPic needs access to your contacts to display and update profile photos.",
+        "NSPhotoLibraryUsageDescription": "ContactPic needs access to your photo library to select profile photos for your contacts."
+      }
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#007AFF",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "edgeToEdgeEnabled": true,
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "package": "com.contactpic.app",
+      "permissions": [
+        "android.permission.READ_CONTACTS",
+        "android.permission.WRITE_CONTACTS"
+      ]
     },
     "web": {
       "output": "single",
@@ -38,7 +48,19 @@
           }
         }
       ],
-      "expo-web-browser"
+      "expo-web-browser",
+      [
+        "expo-contacts",
+        {
+          "contactsPermission": "Allow ContactPic to access your contacts to display and update profile photos."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow ContactPic to access your photos to select profile pictures for your contacts."
+        }
+      ]
     ],
     "experiments": {
       "reactCompiler": true
