@@ -5,6 +5,7 @@ import { Contact, ImageCandidate, AppSettings, RecentUpdate, SharedItem } from "
 
 const SETTINGS_KEY = "contactpic_settings";
 const RECENTS_KEY = "contactpic_recents";
+const SYNC_STATUS_KEY = "contactpic_sync_status";
 
 interface AppState {
   currentContact: Contact | null;
@@ -14,6 +15,7 @@ interface AppState {
   pendingSharedItem: SharedItem | null;
   pendingImageCandidate: ImageCandidate | null;
   isLoading: boolean;
+  syncStatus: Map<string, { status: "syncing" | "synced" | "failed"; timestamp: number }>;
 }
 
 interface AppContextValue extends AppState {
@@ -27,6 +29,8 @@ interface AppContextValue extends AppState {
   setIsLoading: (loading: boolean) => void;
   refreshContacts: () => void;
   getApiKey: (key: keyof Pick<AppSettings, "instagramApiKey" | "googleApiKey" | "whatsappApiKey">) => Promise<string | null>;
+  updateSyncStatus: (contactId: string, status: "syncing" | "synced" | "failed") => void;
+  getSyncStatus: (contactId: string) => { status: "syncing" | "synced" | "failed"; timestamp: number } | undefined;
 }
 
 const defaultSettings: AppSettings = {
@@ -44,6 +48,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [pendingImageCandidate, setPendingImageCandidate] = useState<ImageCandidate | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [syncStatus, setSyncStatus] = useState<Map<string, { status: "syncing" | "synced" | "failed"; timestamp: number }>>(new Map());
 
   useEffect(() => {
     loadSettings();
@@ -132,6 +137,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setRefreshKey((prev) => prev + 1);
   }, []);
 
+  const updateSyncStatus = (contactId: string, status: "syncing" | "synced" | "failed") => {
+    const newStatus = new Map(syncStatus);
+    newStatus.set(contactId, { status, timestamp: Date.now() });
+    setSyncStatus(newStatus);
+  };
+
+  const getSyncStatus = (contactId: string) => {
+    return syncStatus.get(contactId);
+  };
+
   return (
     <AppContext.Provider
       value={{
@@ -142,6 +157,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         pendingSharedItem,
         pendingImageCandidate,
         isLoading,
+        syncStatus,
         setCurrentContact,
         setContacts,
         updateSettings,
@@ -152,6 +168,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
         setIsLoading,
         refreshContacts,
         getApiKey,
+        updateSyncStatus,
+        getSyncStatus,
       }}
     >
       {children}

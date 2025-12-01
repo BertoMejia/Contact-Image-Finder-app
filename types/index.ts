@@ -68,3 +68,24 @@ export interface SharedItem {
   uri?: string;
   url?: string;
 }
+
+export interface ContactPhotoHistory {
+  contactId: string;
+  photoUri: string;
+  timestamp: number;
+  source: ImageSource;
+  base64?: string;
+}
+
+export interface BatchOperation {
+  id: string;
+  contactIds: string[];
+  operationType: "update-photo" | "update-notes";
+  status: "pending" | "in-progress" | "completed" | "failed";
+  createdAt: number;
+  completedAt?: number;
+  photoUri?: string;
+  notes?: string;
+  successCount: number;
+  failureCount: number;
+}
