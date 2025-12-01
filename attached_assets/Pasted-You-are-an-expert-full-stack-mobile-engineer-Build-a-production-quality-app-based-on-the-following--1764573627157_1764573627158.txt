@@ -1,0 +1,455 @@
+You are an expert full-stack mobile engineer. Build a production-quality app based on the following spec.
+
+===================================
+APP OVERVIEW
+===================================
+
+I want a cross-platform mobile app (iOS + Android) that helps me add profile pictures to my phone contacts by leveraging social networks, web search, and user-shared images.
+
+Core idea:
+
+- List all contacts on the device.
+- Let me search and select a contact.
+- For a selected contact, show multiple ways to add or update the contact’s profile image:
+  - Facebook
+  - LinkedIn
+  - Instagram
+  - WhatsApp
+  - Google Image Search
+  - Web Page Crawl
+  - Local Photos / Shared Images
+
+IMPORTANT:
+- There is **no separate backend**. The **React Native app will make all HTTP API calls directly** using fetch or axios.
+- Any external service with a freemium model must use **the user’s own API key**, entered in Settings and stored securely on-device.
+- For third-party APIs (Instagram/WhatsApp/image search/etc.), do NOT hard-code proprietary logic. Provide clean abstraction functions and TODOs where specific APIs must be wired up by the user.
+
+===================================
+TECH STACK
+===================================
+
+Mobile app:
+
+- React Native (TypeScript).
+- Use React Navigation for navigation.
+- Use a small state management solution (React Context or Zustand) for:
+  - Current selected contact.
+  - Currently pending “incoming share” (image or URL).
+  - API key configuration (Instagram, WhatsApp, Google Images, etc.).
+- Use native modules (via existing libraries or simple custom bridges) for:
+  - Reading contacts.
+  - Updating a contact’s photo.
+  - Handling share extensions / intents (“Share → Our app” from other apps).
+- Use a cropping component for square crop (can rely on an existing open-source cropper if available).
+
+Treat all network calls as coming directly from the app:
+- Implement a `services` layer in the app that encapsulates external API calls.
+- Read API keys from secure storage / local config the user sets in the Settings screen.
+
+===================================
+DATA MODEL
+===================================
+
+Contact (frontend model):
+
+- id: string (platform-specific identifier).
+- displayName: string.
+- firstName?: string.
+- lastName?: string.
+- phoneNumbers: { label?: string; number: string }[].
+- emails: { label?: string; email: string }[].
+- websiteUrls: string[] (from contact website field).
+- notes: string (searchable for URLs).
+- photoAvailable: boolean.
+- photoUri?: string (if system contact already has a photo).
+
+ImageCandidate:
+
+- id: string.
+- source: "facebook" | "linkedin" | "instagram" | "whatsapp" | "google" | "web" | "local".
+- thumbnailUrl?: string.
+- fullImageUrl?: string.
+- localUri?: string (for images on device).
+- originUrl?: string (profile/post/web page URL).
+- label?: string (e.g. "Instagram profile", "WhatsApp profile", "Google image result").
+- width?: number.
+- height?: number.
+
+Config / Settings:
+
+- instagramApiKey?: string.
+- googleApiKey?: string.
+- googleSearchCx?: string.
+- whatsappApiKey?: string.
+- whatsappApiBaseUrl?: string (optional).
+- any other base URLs as needed for external services.
+
+===================================
+TOP-LEVEL UX / SCREENS
+===================================
+
+Create these main screens:
+
+1. ContactsListScreen
+   - Displays all device contacts in a searchable list.
+   - Search by name, company (if available via notes), email, or phone number (best-effort).
+   - Tapping a contact navigates to ContactDetailScreen and sets “current contact” in state.
+
+2. ContactDetailScreen
+   - Shows:
+     - Contact name.
+     - Basic info (phones, emails, websites).
+     - Existing contact photo (if present).
+   - Shows a grid/list of image source options:
+     - Facebook
+     - LinkedIn
+     - Instagram
+     - WhatsApp
+     - Google Images
+     - Web Page Crawl
+     - Local / Shared Images
+   - Each option triggers the corresponding flow described in the network-specific sections.
+   - After selecting an image candidate, navigate to ImageCropScreen.
+
+3. ImageCropScreen (or modal)
+   - Input: an ImageCandidate (or direct image URI).
+   - Shows the image with a square cropping UI (pan + zoom).
+   - Buttons: Cancel, Use Photo.
+   - On Use Photo:
+     - Produce a square-cropped image.
+     - Call native contacts API to set that image as the contact's photo.
+     - If `originUrl` exists, add it to the contact’s website field (or notes) as the image source.
+
+4. SettingsScreen
+   - Allow user to enter and update:
+     - Instagram API key.
+     - Google Image Search API key + CX.
+     - WhatsApp API key and optional base URL.
+   - Save these settings to secure on-device storage.
+   - Provide minimal “Test” buttons for each integration that perform a simple test request (or a mocked test) and surface success/failure.
+
+5. ShareHandlerScreen (or flow) for app invoked via OS Share
+   - When the app is opened by sharing **an image** or **a URL** from another app:
+     - If a current contact is already known in state:
+       - If image → treat as ImageCandidate → go to ImageCropScreen.
+       - If URL → route through logic depending on domain:
+         - Instagram URL → Instagram logic.
+         - Other URL → Web Page Crawl logic.
+     - If no current contact:
+       - Show a mini Contacts picker or navigate to ContactsListScreen with a “select for shared item” mode.
+       - After contact is chosen, continue with above behavior.
+
+===================================
+NETWORK-SPECIFIC BEHAVIOR (NO BACKEND)
+===================================
+
+Implement each network’s flow as **user-driven**, with API calls done directly in the app, using the user’s configured API keys and endpoints. Do not embed any scraping logic that violates platform policies. For all “API calls”, provide generic function stubs that assume the user will wire up compliant third-party services.
+
+-----------------------------------
+FACEBOOK
+-----------------------------------
+
+For the selected contact:
+
+1. If a Facebook profile link exists:
+   - Extract URLs from:
+     - Website field(s).
+     - Notes (simple regex for URLs).
+   - If any Facebook URL is found, show a button:
+     - “Open Facebook Profile”
+     - Use `Linking.openURL(facebookUrl)` to open the Facebook app or browser.
+
+2. If no Facebook URL:
+   - Show a button:
+     - “Search in Facebook app”
+   - Build a best-effort deep link or web link:
+     - e.g. `fb://search/?q=<encodedName>` or fallback to `https://www.facebook.com/search/people/?q=<encodedName>`.
+   - Use `Linking.openURL(...)`.
+
+3. “Share image to app” flow:
+   - Implement share receivers / intents so that when the user is in Facebook and shares an image:
+     - They can choose our app as the target.
+   - The app receives the shared image as a local URI.
+   - If current contact is set:
+     - Immediately show a preview and then move to ImageCropScreen.
+   - If not:
+     - Ask the user to choose a contact, then proceed to cropping.
+
+4. Facebook itself is NOT scraped or called via unauthorized APIs. All images come from explicit user action (sharing).
+
+-----------------------------------
+LINKEDIN
+-----------------------------------
+
+For the selected contact:
+
+1. If LinkedIn profile link exists:
+   - Use either website field or notes to detect LinkedIn URL.
+   - Show “Open LinkedIn Profile” button.
+   - Open inside an in-app WebView browser:
+     - The user logs in and navigates normally.
+
+2. If no LinkedIn URL:
+   - Build a search URL, e.g.:
+     - `https://www.linkedin.com/search/results/people/?keywords=<encodedName>` (optionally include company from notes if found).
+   - Open this search URL in a WebView:
+     - The user finds the correct profile manually.
+
+3. When the user is on the correct profile and wants to use the profile image:
+   - Implement a WebView → React Native bridge:
+     - Provide some minimal UI (overlay) or instructions.
+     - Example approach:
+       - A small floating button in the WebView “Use profile image”.
+       - When tapped, inject JS that identifies an image URL (or asks the user to paste a URL), then uses `window.ReactNativeWebView.postMessage(...)`.
+     - On the RN side, listen for messages of type `{ type: 'PROFILE_IMAGE_URL', url: 'https://...' }`.
+   - When you receive such a URL:
+     - Create an ImageCandidate with `source: 'linkedin', fullImageUrl: url, originUrl: profilePageUrl`.
+     - Download/show that image and move to cropping.
+
+4. No automatic background scraping; everything is initiated with user’s explicit choice.
+
+-----------------------------------
+INSTAGRAM
+===================================
+
+Constraints:
+- Instagram shares **links**, not raw images.
+- We will rely on:
+  - Opening Instagram for the user, and
+  - The user sharing profile/post URLs into our app,
+  - Plus API calls from the app to *some* external service that returns image URLs given those links.
+- The user must provide an “Instagram API key” (for a third-party service or their own backend) in Settings.
+
+For the selected contact:
+
+1. If Instagram profile link exists:
+   - Show “Open Instagram Profile”.
+   - Use `Linking.openURL(instagramUrl)` to open Instagram app or browser.
+
+2. If no Instagram URL:
+   - Show “Open Instagram” / “Search in Instagram”.
+   - Use `Linking.openURL('instagram://app')` or a generic URL to open Instagram app where the user can search manually.
+
+3. Sharing flows:
+   - When the app receives a **shared URL** that matches Instagram:
+     - Determine whether the URL is:
+       - A profile URL, or
+       - A post URL.
+     - Use the Instagram API key from Settings and call one of two abstraction functions:
+
+       - `fetchInstagramProfileImages(profileUrl: string, apiKey: string): Promise<ImageCandidate[]>`
+       - `fetchInstagramPostImages(postUrl: string, apiKey: string): Promise<{ isPrivate: boolean; images: ImageCandidate[] }>`
+
+   - Implementation notes:
+     - These functions should:
+       - Retrieve the current API key from settings.
+       - If missing, show an error and prompt the user to fill Settings.
+       - Make a generic HTTP request to a URL configured in code or user config (e.g. a third-party service).
+       - You MUST leave the actual endpoint and parameter structure as generic / TODO; the user will plug in a compliant service.
+     - For `fetchInstagramPostImages`:
+       - If the API indicates the post/profile is private (`isPrivate: true`):
+         - Show an alert: “This Instagram post is from a private account, so its images cannot be used.”
+       - If public:
+         - Present the returned images as candidates.
+
+4. SettingsScreen:
+   - Provide a field to input the Instagram API key.
+   - Store it securely.
+   - Provide a small test action (e.g. simple validation or dummy call with TODO stub).
+
+-----------------------------------
+WHATSAPP
+===================================
+
+Goal: use a phone number to request a WhatsApp profile image via some external WhatsApp-profile API that the user configures and provides an API key for.
+
+For the selected contact:
+
+1. If the contact has at least one phone number:
+   - Show “Fetch WhatsApp Photo” button.
+   - If multiple numbers, first show a picker of numbers.
+
+2. When the user picks a number:
+   - Call `fetchWhatsAppProfileImage(phoneNumber: string, apiKey: string, baseUrl?: string): Promise<ImageCandidate | null>`.
+
+3. Implementation details:
+   - Read `whatsappApiKey` and `whatsappApiBaseUrl` from Settings.
+   - If not set, show an error and link to Settings.
+   - Build a generic HTTP request (e.g. `POST` to `baseUrl + "/profile"` with `{ phoneNumber }` and the API key).
+   - This must be generic with TODO comments, not tied to any specific proprietary WhatsApp API.
+   - If the response includes an image URL:
+     - Wrap as ImageCandidate with `source: 'whatsapp'`, `fullImageUrl`, `originUrl` (if available).
+     - Show to user → then go to cropping.
+   - If no image found, show a friendly “No WhatsApp profile image found” message.
+
+-----------------------------------
+GOOGLE IMAGE SEARCH
+===================================
+
+Goal: find likely face images via Google Images (or compatible search API) using the user’s own key and config.
+
+For the selected contact:
+
+1. Offer presets:
+   - “Name” (e.g. “John Smith”).
+   - “Name + job title” (if job inferred from notes).
+   - “Name + company” (if found).
+   - “Custom query” (user types any query).
+
+2. When a query is selected/entered:
+   - Call `searchGoogleImages(query: string, apiKey: string, cx: string): Promise<ImageCandidate[]>`.
+
+3. Implementation details:
+   - Read `googleApiKey` and `googleSearchCx` from Settings.
+   - If missing, prompt user to set them.
+   - Implementation can assume Google Custom Search or similar, but keep it generic:
+     - Build a URL with `apiKey`, `cx`, `searchType=image`, `q=query`.
+     - Parse the response into ImageCandidate objects.
+   - Show the results in a grid of thumbnails.
+   - Tapping one → preview full image → cropping.
+
+-----------------------------------
+WEB PAGE CRAWL
+===================================
+
+Goal: crawl arbitrary web pages directly from the app and find images with min size 200x200.
+
+For the selected contact:
+
+1. Detect potential URLs:
+   - From website fields.
+   - From notes using a simple URL regex.
+   - Show them as a list with an option to “Use this URL”.
+   - Also show a text input for a custom URL.
+
+2. When a URL is chosen:
+   - Call `crawlPageForImages(url: string): Promise<ImageCandidate[]>`.
+
+3. Implementation:
+   - This is done directly from the app (no backend).
+   - Use fetch to GET the HTML.
+   - Parse the HTML string to extract `<img>` tags.
+     - For simplicity, use a lightweight HTML parser or regex-based approach with clear TODO comments where a more robust parser could be plugged in.
+   - Derive candidate image URLs from `src` attributes.
+   - For each image, optionally:
+     - Try to fetch or HEAD them to inspect dimensions, or
+     - Use HTML width/height attributes if present.
+   - Filter to only include images with width >= 200 and height >= 200 where known.
+   - Return a list of ImageCandidate with `source: 'web'`, `originUrl: pageUrl`.
+
+4. Frontend:
+   - Show them in a grid.
+   - Tapping one → cropping → save.
+
+===================================
+LOCAL IMAGES & SHARED CONTENT
+===================================
+
+Local Photos:
+
+1. In ContactDetailScreen:
+   - Add “Pick from Photos”.
+   - Use the system image picker to select an image.
+   - After selecting, show cropping → then save to contact.
+
+Shared Content:
+
+1. Handle app being opened from OS “Share” with:
+   - An image.
+   - A URL.
+
+2. Behavior:
+   - If current contact exists:
+     - If image → treat as local ImageCandidate → cropping → save.
+     - If URL:
+       - If Instagram → Instagram flows.
+       - Else → call `crawlPageForImages` and let user pick.
+   - If no current contact:
+     - Show contact picker first, then above flows.
+
+===================================
+CROPPING & SAVING CONTACT PHOTOS
+===================================
+
+Cropping:
+
+- Implement a dedicated ImageCropScreen.
+- Inputs: `localUri` or remote URL (download to a temporary file if needed).
+- Use a square cropping UI with pinch-to-zoom and pan.
+- Output: a square-cropped image (base64 or file URI).
+
+Saving:
+
+- Implement a native module for contacts:
+  - iOS: use CNContactStore / CNMutableContact, setting `imageData`.
+  - Android: use ContactsContract.DisplayPhoto and related content URI updates.
+- The module function can be like:
+  - `setContactPhoto(contactId: string, imageUriOrBase64: string): Promise<void>`.
+
+- After saving:
+  - Update local contact state to reflect that a photo is now available.
+  - If the image has `originUrl`, append that to:
+    - Contact’s website URLs, or
+    - Notes field, with a prefix like “Photo source: <url>”.
+
+===================================
+PERMISSIONS, STATE, AND STRUCTURE
+===================================
+
+Permissions:
+
+- Request contacts access before reading/writing contacts.
+- Handle permission denied gracefully, showing instructions for enabling in system settings.
+- For storage / photos, request the necessary permissions when using gallery or caching images.
+
+State:
+
+- Use a simple state management solution (e.g. Zustand or Context) to hold:
+  - `currentContactId`.
+  - `contacts` list.
+  - `settings` (API keys etc.).
+  - `pendingSharedItem` (image or URL).
+
+Project structure (front-end only):
+
+- `App.tsx`
+- `navigation/RootNavigator.tsx`
+- `screens/ContactsListScreen.tsx`
+- `screens/ContactDetailScreen.tsx`
+- `screens/ImageCropScreen.tsx`
+- `screens/SettingsScreen.tsx`
+- `screens/ShareHandlerScreen.tsx` (or integrated in navigation)
+- `components/ContactListItem.tsx`
+- `components/ImageCandidateGrid.tsx`
+- `components/NetworkOptionButton.tsx`
+- `components/ApiKeyInput.tsx`
+- `services/contacts.ts` (native contacts read/write)
+- `services/external/instagram.ts` (with abstract functions and TODOs)
+- `services/external/whatsapp.ts`
+- `services/external/googleImages.ts`
+- `services/external/webCrawler.ts`
+- `state/store.ts` (Zustand or Context)
+- `utils/url.ts` (URL detection, domain parsing)
+
+===================================
+GOAL
+===================================
+
+Deliver a working React Native (TypeScript) app that:
+
+- Runs in a simulator / device.
+- Lists contacts and lets me search them.
+- Lets me pick a contact and choose:
+  - Facebook → opens app/search; images come via user sharing.
+  - LinkedIn → opens WebView; user can choose a profile image via a WebView bridge.
+  - Instagram → accepts shared profile/post URLs and calls generic APIs using user’s API key.
+  - WhatsApp → calls a generic WhatsApp profile API using the phone number and user’s API key.
+  - Google Images → searches via Google Custom Search using user’s API key and CX.
+  - Web Page Crawl → fetches HTML and extracts images >= 200x200.
+  - Local / Shared images → gallery or share extension.
+- Provides a square cropping UI.
+- Saves the cropped image as the contact photo using native APIs.
+
+Where external APIs are needed, implement:
+- Clean abstraction functions with generic fetch calls.
+- Clear TODOs/documentation for the user to plug in their own endpoints and keys.
