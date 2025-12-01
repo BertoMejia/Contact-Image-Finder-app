@@ -310,6 +310,29 @@ export default function ContactDetailScreen({ navigation, route }: Props) {
         </View>
       )}
 
+      <View style={{ flexDirection: "row", gap: Spacing.md, marginBottom: Spacing.lg }}>
+        <Button
+          title="Photo History"
+          onPress={() =>
+            navigation.navigate("PhotoHistory", {
+              contactId: contact.id,
+              contactName: contact.displayName,
+            })
+          }
+          style={{ flex: 1 }}
+        />
+        <Button
+          title="Batch Update"
+          onPress={() => {
+            navigation.getParent()?.navigate("ContactsTab", {
+              screen: "ContactsList",
+              params: { selectedContactId: contact.id, batchMode: true },
+            });
+          }}
+          style={{ flex: 1 }}
+        />
+      </View>
+
       <ThemedText type="h4" style={styles.sectionTitle}>
         Add Profile Photo
       </ThemedText>

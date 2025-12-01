@@ -105,6 +105,21 @@ export default function SettingsScreen({ navigation }: Props) {
 
       <View style={styles.section}>
         <ThemedText style={[styles.sectionHeader, { color: theme.textSecondary }]}>
+          DATA
+        </ThemedText>
+        <View style={[styles.sectionContent, { backgroundColor: theme.backgroundDefault }]}>
+          <SettingsRow
+            icon="download"
+            iconColor={theme.link}
+            label="Export Data"
+            onPress={() => navigation.navigate("Export")}
+            showChevron
+          />
+        </View>
+      </View>
+
+      <View style={styles.section}>
+        <ThemedText style={[styles.sectionHeader, { color: theme.textSecondary }]}>
           ABOUT
         </ThemedText>
         <View style={[styles.sectionContent, { backgroundColor: theme.backgroundDefault }]}>

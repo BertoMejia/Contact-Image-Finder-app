@@ -43,7 +43,7 @@ type Props = {
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
-export default function ContactsListScreen({ navigation }: Props) {
+export default function ContactsListScreen({ navigation, route }: Props) {
   const { theme, isDark } = useTheme();
   const { paddingTop, paddingBottom } = useScreenInsets();
   const { contacts, setContacts } = useAppContext();
@@ -51,6 +51,8 @@ export default function ContactsListScreen({ navigation }: Props) {
   const [refreshing, setRefreshing] = useState(false);
   const [permissionDenied, setPermissionDenied] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
+  const [batchMode, setBatchMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
   const loadContacts = useCallback(async () => {
     try {
@@ -106,11 +108,30 @@ export default function ContactsListScreen({ navigation }: Props) {
   }, [filteredContacts]);
 
   const handleContactPress = (contact: Contact) => {
-    navigation.navigate("ContactDetail", { contactId: contact.id });
+    if (batchMode) {
+      toggleSelection(contact.id);
+    } else {
+      navigation.navigate("ContactDetail", { contactId: contact.id });
+    }
+  };
+
+  const toggleSelection = (contactId: string) => {
+    const newSelected = new Set(selectedIds);
+    if (newSelected.has(contactId)) {
+      newSelected.delete(contactId);
+    } else {
+      newSelected.add(contactId);
+    }
+    setSelectedIds(newSelected);
   };
 
   const renderContactItem = ({ item }: { item: Contact }) => (
-    <ContactListItem contact={item} onPress={() => handleContactPress(item)} />
+    <ContactListItem
+      contact={item}
+      onPress={() => handleContactPress(item)}
+      selected={batchMode && selectedIds.has(item.id)}
+      showCheckbox={batchMode}
+    />
   );
 
   const renderSectionHeader = ({ section }: { section: { title: string } }) => (
@@ -167,7 +188,45 @@ export default function ContactsListScreen({ navigation }: Props) {
             </Pressable>
           )}
         </View>
+        <Pressable
+          onPress={() => {
+            setBatchMode(!batchMode);
+            setSelectedIds(new Set());
+          }}
+          style={{ paddingVertical: Spacing.sm, paddingHorizontal: Spacing.md }}
+        >
+          <ThemedText style={{ color: theme.link, fontWeight: "600" }}>
+            {batchMode ? "Done" : "Batch"}
+          </ThemedText>
+        </Pressable>
       </View>
+
+      {batchMode && selectedIds.size > 0 && (
+        <View style={[styles.batchBar, { backgroundColor: theme.backgroundDefault }]}>
+          <ThemedText>{selectedIds.size} selected</ThemedText>
+          <Pressable
+            style={{ paddingHorizontal: Spacing.md, paddingVertical: Spacing.sm }}
+            onPress={() => {
+              if (selectedIds.size === 0) return;
+              Alert.alert("Start Batch Update", `Update ${selectedIds.size} contacts with the same photo?`, [
+                { text: "Cancel" },
+                {
+                  text: "Continue",
+                  onPress: () => {
+                    navigation.navigate("ImageSource", {
+                      source: "local",
+                      contactId: Array.from(selectedIds)[0],
+                      batchIds: Array.from(selectedIds),
+                    } as any);
+                  },
+                },
+              ]);
+            }}
+          >
+            <ThemedText style={{ color: theme.link, fontWeight: "600" }}>Update</ThemedText>
+          </Pressable>
+        </View>
+      )}
 
       <SectionList
         sections={sections}
@@ -268,6 +327,59 @@ function ContactListItem({
       </View>
       <Feather name="chevron-right" size={20} color={theme.textTertiary} />
     </AnimatedPressable>
+  );
+}
+
+function ContactListItem({
+  contact,
+  onPress,
+  selected = false,
+  showCheckbox = false,
+}: {
+  contact: Contact;
+  onPress: () => void;
+  selected?: boolean;
+  showCheckbox?: boolean;
+}) {
+  const { theme } = useTheme();
+
+  return (
+    <Pressable
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.contactItem,
+        { backgroundColor: pressed ? theme.backgroundDefault : theme.backgroundRoot },
+      ]}
+    >
+      <View style={styles.contactItemContent}>
+        <View
+          style={[
+            styles.avatar,
+            { backgroundColor: theme.backgroundSecondary },
+          ]}
+        >
+          <ThemedText style={styles.initials}>{getContactInitials(contact)}</ThemedText>
+        </View>
+        <View style={{ flex: 1 }}>
+          <ThemedText style={styles.contactName}>{contact.displayName}</ThemedText>
+          {contact.company && (
+            <ThemedText style={[styles.contactCompany, { color: theme.textTertiary }]}>
+              {contact.company}
+            </ThemedText>
+          )}
+        </View>
+        {showCheckbox && (
+          <View
+            style={[
+              styles.checkbox,
+              { borderColor: theme.border, backgroundColor: selected ? theme.link : theme.backgroundRoot },
+            ]}
+          >
+            {selected && <Feather name="check" size={16} color={Colors.light.buttonText} />}
+          </View>
+        )}
+      </View>
+    </Pressable>
   );
 }
 

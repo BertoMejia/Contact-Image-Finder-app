@@ -3,6 +3,7 @@ import { createNativeStackNavigator } from "@react-navigation/native-stack";
 import SettingsScreen from "@/screens/SettingsScreen";
 import ApiKeyScreen from "@/screens/ApiKeyScreen";
 import AboutScreen from "@/screens/AboutScreen";
+import ExportScreen from "@/screens/ExportScreen";
 import { useTheme } from "@/hooks/useTheme";
 import { getCommonScreenOptions } from "@/navigation/screenOptions";
 
@@ -10,6 +11,7 @@ export type SettingsStackParamList = {
   Settings: undefined;
   ApiKey: { service: "instagram" | "google" | "whatsapp" };
   About: undefined;
+  Export: undefined;
 };
 
 const Stack = createNativeStackNavigator<SettingsStackParamList>();
@@ -42,6 +44,13 @@ export default function SettingsStackNavigator() {
         component={AboutScreen}
         options={{
           headerTitle: "About",
+        }}
+      />
+      <Stack.Screen
+        name="Export"
+        component={ExportScreen}
+        options={{
+          headerTitle: "Export Data",
         }}
       />
     </Stack.Navigator>

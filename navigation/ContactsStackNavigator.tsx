@@ -5,6 +5,8 @@ import ContactDetailScreen from "@/screens/ContactDetailScreen";
 import ImageSourceScreen from "@/screens/ImageSourceScreen";
 import ImageCropScreen from "@/screens/ImageCropScreen";
 import WebViewBrowserScreen from "@/screens/WebViewBrowserScreen";
+import PhotoHistoryScreen from "@/screens/PhotoHistoryScreen";
+import BatchProcessingScreen from "@/screens/BatchProcessingScreen";
 import { HeaderTitle } from "@/components/HeaderTitle";
 import { useTheme } from "@/hooks/useTheme";
 import { getCommonScreenOptions } from "@/navigation/screenOptions";
@@ -16,6 +18,8 @@ export type ContactsStackParamList = {
   ImageSource: { source: ImageSource; contactId: string };
   ImageCrop: { imageCandidate: ImageCandidate; contactId: string };
   WebViewBrowser: { url: string; title: string; contactId: string };
+  PhotoHistory: { contactId: string; contactName: string };
+  BatchProcessing: { selectedContacts: string[]; photoUri: string; photoSource: ImageSource };
 };
 
 const Stack = createNativeStackNavigator<ContactsStackParamList>();
@@ -65,6 +69,20 @@ export default function ContactsStackNavigator() {
           headerTitle: route.params.title,
           ...getCommonScreenOptions({ theme, isDark, transparent: false }),
         })}
+      />
+      <Stack.Screen
+        name="PhotoHistory"
+        component={PhotoHistoryScreen}
+        options={{
+          headerTitle: "Photo History",
+        }}
+      />
+      <Stack.Screen
+        name="BatchProcessing"
+        component={BatchProcessingScreen}
+        options={{
+          headerTitle: "Batch Update",
+        }}
       />
     </Stack.Navigator>
   );
