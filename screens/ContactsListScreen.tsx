@@ -264,9 +264,13 @@ export default function ContactsListScreen({ navigation, route }: Props) {
 function ContactListItem({
   contact,
   onPress,
+  selected = false,
+  showCheckbox = false,
 }: {
   contact: Contact;
   onPress: () => void;
+  selected?: boolean;
+  showCheckbox?: boolean;
 }) {
   const { theme, isDark } = useTheme();
   const scale = useSharedValue(1);
@@ -325,61 +329,18 @@ function ContactListItem({
           </ThemedText>
         ) : null}
       </View>
-      <Feather name="chevron-right" size={20} color={theme.textTertiary} />
-    </AnimatedPressable>
-  );
-}
-
-function ContactListItem({
-  contact,
-  onPress,
-  selected = false,
-  showCheckbox = false,
-}: {
-  contact: Contact;
-  onPress: () => void;
-  selected?: boolean;
-  showCheckbox?: boolean;
-}) {
-  const { theme } = useTheme();
-
-  return (
-    <Pressable
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.contactItem,
-        { backgroundColor: pressed ? theme.backgroundDefault : theme.backgroundRoot },
-      ]}
-    >
-      <View style={styles.contactItemContent}>
+      {showCheckbox && (
         <View
           style={[
-            styles.avatar,
-            { backgroundColor: theme.backgroundSecondary },
+            styles.checkbox,
+            { borderColor: theme.border, backgroundColor: selected ? theme.link : theme.backgroundRoot },
           ]}
         >
-          <ThemedText style={styles.initials}>{getContactInitials(contact)}</ThemedText>
+          {selected && <Feather name="check" size={16} color={Colors.light.buttonText} />}
         </View>
-        <View style={{ flex: 1 }}>
-          <ThemedText style={styles.contactName}>{contact.displayName}</ThemedText>
-          {contact.company && (
-            <ThemedText style={[styles.contactCompany, { color: theme.textTertiary }]}>
-              {contact.company}
-            </ThemedText>
-          )}
-        </View>
-        {showCheckbox && (
-          <View
-            style={[
-              styles.checkbox,
-              { borderColor: theme.border, backgroundColor: selected ? theme.link : theme.backgroundRoot },
-            ]}
-          >
-            {selected && <Feather name="check" size={16} color={Colors.light.buttonText} />}
-          </View>
-        )}
-      </View>
-    </Pressable>
+      )}
+      {!showCheckbox && <Feather name="chevron-right" size={20} color={theme.textTertiary} />}
+    </AnimatedPressable>
   );
 }
 
