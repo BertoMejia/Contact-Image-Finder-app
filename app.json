@@ -56,6 +56,12 @@
         }
       ],
       [
+        "expo-notifications",
+        {
+          "defaultChannel": "contact-updates"
+        }
+      ],
+      [
         "expo-image-picker",
         {
           "photosPermission": "Allow ContactPic to access your photos to select profile pictures for your contacts."

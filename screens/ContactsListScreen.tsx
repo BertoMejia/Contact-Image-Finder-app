@@ -8,6 +8,7 @@ import {
   RefreshControl,
   Platform,
   Alert,
+  AppState,
 } from "react-native";
 import { Feather } from "@expo/vector-icons";
 import { Image } from "expo-image";
@@ -36,6 +37,7 @@ import {
   openSettings,
 } from "@/services/contacts";
 import { Contact } from "@/types";
+import { detectNewContacts } from "@/services/contactNotifications";
 
 type Props = {
   navigation: NativeStackNavigationProp<ContactsStackParamList, "ContactsList">;
@@ -53,6 +55,7 @@ export default function ContactsListScreen({ navigation, route }: Props) {
   const [isLoading, setIsLoading] = useState(true);
   const [batchMode, setBatchMode] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const appState = React.useRef(AppState.currentState);
 
   const loadContacts = useCallback(async () => {
     try {
@@ -70,6 +73,9 @@ export default function ContactsListScreen({ navigation, route }: Props) {
       setPermissionDenied(false);
       const data = await getContacts();
       setContacts(data);
+      void detectNewContacts(data).catch((error) => {
+        console.error("Failed to create new-contact reminders:", error);
+      });
     } catch (error) {
       console.error("Failed to load contacts:", error);
       if (Platform.OS === "web") {
@@ -86,6 +92,15 @@ export default function ContactsListScreen({ navigation, route }: Props) {
   useFocusEffect(
     useCallback(() => {
       loadContacts();
+      const subscription = AppState.addEventListener("change", (nextState) => {
+        const wasInBackground = appState.current !== "active";
+        appState.current = nextState;
+        if (wasInBackground && nextState === "active") {
+          loadContacts();
+        }
+      });
+
+      return () => subscription.remove();
     }, [loadContacts])
   );
 
